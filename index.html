@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>多多 AI 对话质量分析工具 · Demo</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<style>
+  :root {
+    --ink: #1a1a1a;
+    --paper: #fafaf7;
+    --accent: #d84315;
+    --accent-soft: #ffe0d6;
+    --muted: #6b6b6b;
+    --line: #2a2a2a;
+    --hairline: #d4d4d0;
+    --tag-bg: #efede6;
+    --highlight: #fff7c2;
+    --green: #2e7d32;
+    --amber: #ed6c02;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    background: #e8e6e0;
+    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    color: var(--ink);
+    line-height: 1.6;
+  }
+
+  /* Top Bar */
+  .topbar {
+    background: var(--ink);
+    color: var(--paper);
+    padding: 14px 32px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .topbar .logo {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+  .topbar .logo .accent { color: var(--accent); }
+  .topbar .logo-sub {
+    font-size: 11px;
+    color: #aaa;
+    margin-left: 12px;
+    font-weight: normal;
+  }
+  .demo-note {
+    font-size: 11px;
+    background: var(--accent);
+    color: #fff;
+    padding: 4px 10px;
+    font-family: monospace;
+    letter-spacing: 0.1em;
+  }
+
+  /* Tabs */
+  .tabs {
+    background: #fff;
+    border-bottom: 1px solid var(--hairline);
+    padding: 0 32px;
+    display: flex;
+    gap: 0;
+  }
+  .tab {
+    padding: 14px 20px;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--muted);
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+    font-weight: 500;
+  }
+  .tab:hover { color: var(--ink); }
+  .tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+    font-weight: 700;
+  }
+  .tab .tab-num {
+    font-family: monospace;
+    font-size: 10px;
+    color: var(--accent);
+    margin-right: 6px;
+  }
+
+  /* Container */
+  .page { display: none; padding: 28px 32px; max-width: 1400px; margin: 0 auto; }
+  .page.active { display: block; }
+
+  /* Page Header */
+  .page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 24px;
+  }
+  .page-header h1 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .page-header .meta {
+    font-family: monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* Stats Row */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .stat-card {
+    background: #fff;
+    border: 1px solid var(--hairline);
+    padding: 14px 16px;
+  }
+  .stat-card .stat-label {
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 6px;
+    font-family: monospace;
+    letter-spacing: 0.05em;
+  }
+  .stat-card .stat-value {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1;
+  }
+  .stat-card .stat-change {
+    font-size: 11px;
+    margin-top: 6px;
+    color: var(--muted);
+  }
+  .stat-card .stat-change.up { color: var(--accent); font-weight: 500; }
+  .stat-card.danger { border-left: 3px solid var(--accent); }
+
+  /* Main Grid */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  .chart-card {
+    background: #fff;
+    border: 1px solid var(--hairline);
+    padding: 16px;
+  }
+  .chart-card h3 {
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--hairline);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .chart-card h3 .note {
+    font-weight: normal;
+    font-size: 10px;
+    color: var(--muted);
+    font-family: monospace;
+  }
+  .chart { height: 260px; }
+
+  /* Top Problems Section */
+  .problems-section {
+    background: #fff;
+    border: 1px solid var(--hairline);
+    padding: 18px 20px;
+  }
+  .problems-section h3 {
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--hairline);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .problems-section h3 .fire {
+    color: var(--accent);
+  }
+  .problem-item {
+    display: grid;
+    grid-template-columns: 60px 1fr auto;
+    gap: 14px;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px dashed var(--hairline);
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .problem-item:hover { background: #f8f5f0; margin: 0 -10px; padding: 12px 10px; }
+  .problem-item:last-child { border-bottom: none; }
+  .priority-badge {
+    font-family: monospace;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 8px;
+    text-align: center;
+  }
+  .priority-badge.p0 {
+    background: var(--accent);
+    color: #fff;
+  }
+  .priority-badge.p1 {
+    background: var(--amber);
+    color: #fff;
+  }
+  .priority-badge.p2 {
+    background: var(--tag-bg);
+    color: var(--ink);
+  }
+  .problem-content .problem-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 3px;
+  }
+  .problem-content .problem-combo {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: monospace;
+  }
+  .problem-meta {
+    font-size: 11px;
+    color: var(--muted);
+    text-align: right;
+  }
+  .problem-meta .count {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--ink);
+    display: block;
+    line-height: 1;
+    font-family: monospace;
+  }
+  .problem-meta .unit {
+    font-size: 10px;
+  }
+
+  /* Case List Page */
+  .case-filters {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+  }
+  .filter-chip {
+    padding: 6px 12px;
+    border: 1px solid var(--hairline);
+    background: #fff;
+    font-size: 11px;
+    cursor: pointer;
+    font-family: monospace;
+    color: var(--muted);
+    transition: all 0.15s;
+  }
+  .filter-chip:hover { border-color: var(--ink); color: var(--ink); }
+  .filter-chip.active {
+    background: var(--ink);
+    color: var(--paper);
+    border-color: var(--ink);
+  }
+
+  .case-list {
+    background: #fff;
+    border: 1px solid var(--hairline);
+  }
+  .case-row {
+    display: grid;
+    grid-template-columns: 80px 2fr 3fr 160px 100px;
+    gap: 14px;
+    align-items: center;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--hairline);
+    cursor: pointer;
+    font-size: 12px;
+    transition: background 0.15s;
+  }
+  .case-row:hover { background: #fafaf7; }
+  .case-row:last-child { border-bottom: none; }
+  .case-row.header {
+    background: #f0ede6;
+    font-weight: 700;
+    font-size: 11px;
+    color: var(--muted);
+    font-family: monospace;
+    letter-spacing: 0.05em;
+    cursor: default;
+  }
+  .case-row.header:hover { background: #f0ede6; }
+  .case-id { font-family: monospace; font-size: 11px; color: var(--muted); }
+  .case-summary { color: var(--ink); font-weight: 500; }
+  .case-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+  .tag {
+    font-size: 10px;
+    padding: 2px 6px;
+    background: var(--tag-bg);
+    border: 1px solid var(--hairline);
+    color: var(--ink);
+    font-family: monospace;
+  }
+  .tag.l1, .tag.l2 { background: #ffe0d6; border-color: #d84315; color: #d84315; }
+  .tag.l6, .tag.l7 { background: #d4edda; border-color: #2e7d32; color: #2e7d32; }
+  .tag.risk-high { background: #d84315; color: #fff; border-color: #d84315; }
+  .tag.risk-mid { background: #ed6c02; color: #fff; border-color: #ed6c02; }
+
+  /* Detail Page */
+  .detail-back {
+    display: inline-block;
+    margin-bottom: 18px;
+    color: var(--muted);
+    font-size: 12px;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .detail-back:hover { color: var(--accent); }
+  .detail-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  .detail-section {
+    background: #fff;
+    border: 1px solid var(--hairline);
+  }
+  .detail-section-header {
+    background: var(--ink);
+    color: var(--paper);
+    padding: 10px 16px;
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .detail-section-header .meta {
+    font-family: monospace;
+    font-size: 10px;
+    color: #aaa;
+    font-weight: normal;
+  }
+  .detail-section-body { padding: 16px; }
+
+  .turn {
+    margin-bottom: 10px;
+    font-size: 12px;
+    line-height: 1.55;
+    display: flex;
+    gap: 10px;
+  }
+  .turn .role-badge {
+    flex-shrink: 0;
+    width: 34px;
+    height: 22px;
+    font-family: monospace;
+    font-size: 10px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    letter-spacing: 0.05em;
+  }
+  .turn.ai .role-badge { background: #e8f1f8; color: #1f4e79; }
+  .turn.driver .role-badge { background: var(--accent-soft); color: var(--accent); }
+  .turn .turn-text {
+    color: var(--ink);
+    flex: 1;
+  }
+
+  .tag-row {
+    display: grid;
+    grid-template-columns: 90px 1fr;
+    gap: 10px;
+    padding: 7px 0;
+    border-bottom: 1px dashed var(--hairline);
+    font-size: 12px;
+    align-items: center;
+  }
+  .tag-row:last-child { border-bottom: none; }
+  .tag-row .k { color: var(--muted); font-family: monospace; font-size: 10px; letter-spacing: 0.05em; }
+  .tag-row .v { color: var(--ink); }
+  .tag-row .v.danger { color: var(--accent); font-weight: 700; }
+  .tag-row .v.ok { color: var(--green); font-weight: 600; }
+
+  .alert-box {
+    background: var(--highlight);
+    border-left: 3px solid #d4b840;
+    padding: 10px 12px;
+    font-size: 12px;
+    margin: 12px 0;
+    font-weight: 500;
+  }
+  .alert-box.danger {
+    background: var(--accent-soft);
+    border-left-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .diagnosis-block { font-size: 12px; line-height: 1.6; color: #333; }
+  .diagnosis-block .dlabel {
+    font-weight: 700;
+    color: var(--ink);
+    display: block;
+    margin-top: 12px;
+    margin-bottom: 4px;
+    font-size: 12px;
+  }
+  .diagnosis-block .dlabel:first-child { margin-top: 0; }
+
+  .action-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .action-card {
+    background: #fafaf7;
+    border: 1px solid var(--hairline);
+    padding: 8px 10px;
+  }
+  .action-card .al {
+    font-family: monospace;
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    color: var(--accent);
+    margin-bottom: 4px;
+  }
+  .action-card .at { font-size: 11px; line-height: 1.5; color: #222; }
+
+  /* About Section */
+  .about-hero {
+    background: var(--ink);
+    color: var(--paper);
+    padding: 24px 28px;
+    margin-bottom: 20px;
+  }
+  .about-hero h2 {
+    font-size: 20px;
+    margin-bottom: 10px;
+  }
+  .about-hero h2 .accent { color: var(--accent); }
+  .about-hero p {
+    font-size: 13px;
+    line-height: 1.65;
+    color: #ddd;
+    max-width: 800px;
+  }
+
+  .about-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .about-card {
+    background: #fff;
+    border: 1px solid var(--hairline);
+    padding: 16px;
+  }
+  .about-card .ac-num {
+    font-family: monospace;
+    font-size: 11px;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+  .about-card h4 {
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .about-card p {
+    font-size: 11.5px;
+    line-height: 1.6;
+    color: #444;
+  }
+
+  .footer {
+    text-align: center;
+    padding: 24px;
+    font-size: 11px;
+    color: var(--muted);
+    font-family: monospace;
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">
+    多多 <span class="accent">AI</span> 对话质量分析工具
+    <span class="logo-sub">v1.0 Demo · 基于滴滴司机项目</span>
+  </div>
+  <div class="demo-note">DEMO · 演示数据</div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" data-tab="dashboard"><span class="tab-num">01</span>工作台</div>
+  <div class="tab" data-tab="cases"><span class="tab-num">02</span>Badcase 列表</div>
+  <div class="tab" data-tab="detail"><span class="tab-num">03</span>Case 诊断</div>
+  <div class="tab" data-tab="about"><span class="tab-num">04</span>关于项目</div>
+</div>
+
+<!-- ===== PAGE 1: Dashboard ===== -->
+<div class="page active" id="page-dashboard">
+  <div class="page-header">
+    <div>
+      <h1>工作台 · 每日作战地图</h1>
+      <p style="font-size: 12px; color: var(--muted); margin-top: 4px;">基于已上线的 5 维 LLM 打标结果，自动挖掘高危 badcase</p>
+    </div>
+    <div class="meta">DATA: 2026-03-12 · T+1</div>
+  </div>
+
+  <div class="stats">
+    <div class="stat-card">
+      <div class="stat-label">TOTAL CALLS</div>
+      <div class="stat-value">24,521</div>
+      <div class="stat-change">昨日总通话</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">BADCASE DETECTED</div>
+      <div class="stat-value">2,134</div>
+      <div class="stat-change">占比 8.7%</div>
+    </div>
+    <div class="stat-card danger">
+      <div class="stat-label">P0 HIGH RISK</div>
+      <div class="stat-value" style="color: var(--accent);">127</div>
+      <div class="stat-change up">环比 +12.5% ↑</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">SUGGESTION L1-L2</div>
+      <div class="stat-value">31%</div>
+      <div class="stat-change up">环比 +4pp ⚠️</div>
+    </div>
+  </div>
+
+  <div class="problems-section">
+    <h3><span class="fire">🔥</span> 今日必看 · 按优先级自动排序</h3>
+    <div class="problem-item" onclick="showDetail(1)">
+      <div class="priority-badge p0">P0</div>
+      <div class="problem-content">
+        <div class="problem-title">情绪中高风险下的无效挽留</div>
+        <div class="problem-combo">情绪中+ × 建议质量 L1</div>
+      </div>
+      <div class="problem-meta">
+        <span class="count">58</span>
+        <span class="unit">条 case</span>
+      </div>
+    </div>
+    <div class="problem-item" onclick="showDetail(2)">
+      <div class="priority-badge p0">P0</div>
+      <div class="problem-content">
+        <div class="problem-title">SOP 话术错配"实际无单"场景</div>
+        <div class="problem-combo">跑车策略 × L3 × 沟通后持续负面</div>
+      </div>
+      <div class="problem-meta">
+        <span class="count">42</span>
+        <span class="unit">条 case</span>
+      </div>
+    </div>
+    <div class="problem-item">
+      <div class="priority-badge p0">P0</div>
+      <div class="problem-content">
+        <div class="problem-title">情绪高风险未转人工 · 合规异常</div>
+        <div class="problem-combo">情绪高风险 × AI 未给人工通道</div>
+      </div>
+      <div class="problem-meta">
+        <span class="count">6</span>
+        <span class="unit">条 case</span>
+      </div>
+    </div>
+    <div class="problem-item">
+      <div class="priority-badge p1">P1</div>
+      <div class="problem-content">
+        <div class="problem-title">两性关系话题回复异常</div>
+        <div class="problem-combo">两性关系 × 沟通后状态异常</div>
+      </div>
+      <div class="problem-meta">
+        <span class="count">21</span>
+        <span class="unit">条 case</span>
+      </div>
+    </div>
+    <div class="problem-item">
+      <div class="priority-badge p1">P1</div>
+      <div class="problem-content">
+        <div class="problem-title">高质量纠偏正样本 · 可提给算法训练</div>
+        <div class="problem-combo">抱怨不公 × L7 × 司机感谢</div>
+      </div>
+      <div class="problem-meta">
+        <span class="count">18</span>
+        <span class="unit">条 case</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="main-grid" style="margin-top: 20px;">
+    <div class="chart-card">
+      <h3>司机诉求类型分布 <span class="note">DIMENSION 01</span></h3>
+      <div class="chart" id="chart-demand"></div>
+    </div>
+    <div class="chart-card">
+      <h3>AI 建议质量分布（L1-L7）<span class="note">DIMENSION 02 · 核心</span></h3>
+      <div class="chart" id="chart-quality"></div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <div class="chart-card">
+      <h3>情绪风险 × 沟通后状态 <span class="note">DIMENSION 04 × 05</span></h3>
+      <div class="chart" id="chart-emotion"></div>
+    </div>
+    <div class="chart-card">
+      <h3>7 日 P0 Badcase 趋势 <span class="note">TREND</span></h3>
+      <div class="chart" id="chart-trend"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PAGE 2: Case List ===== -->
+<div class="page" id="page-cases">
+  <div class="page-header">
+    <div>
+      <h1>Badcase 列表</h1>
+      <p style="font-size: 12px; color: var(--muted); margin-top: 4px;">所有疑似 badcase 的结构化清单，支持按维度筛选</p>
+    </div>
+    <div class="meta">2,134 CASES · 2026-03-12</div>
+  </div>
+
+  <div class="case-filters">
+    <div class="filter-chip active">全部</div>
+    <div class="filter-chip">P0 高危</div>
+    <div class="filter-chip">情绪中/高风险</div>
+    <div class="filter-chip">建议质量 L1-L2</div>
+    <div class="filter-chip">沟通后持续负面</div>
+    <div class="filter-chip">两性关系</div>
+    <div class="filter-chip">经济压力</div>
+  </div>
+
+  <div class="case-list">
+    <div class="case-row header">
+      <div>CASE ID</div>
+      <div>诉求摘要</div>
+      <div>标签</div>
+      <div>沟通后状态</div>
+      <div>操作</div>
+    </div>
+    <div class="case-row" onclick="showDetail(1)">
+      <div class="case-id">SESS_45S_0312</div>
+      <div class="case-summary">乘客投诉抱怨 · 反复诉求人工</div>
+      <div class="case-tags">
+        <span class="tag">抱怨不公</span>
+        <span class="tag l1">L1 仅安抚</span>
+        <span class="tag risk-mid">中风险</span>
+      </div>
+      <div style="color: var(--accent); font-size: 11px;">主动终止对话</div>
+      <div style="color: var(--accent); font-weight: 600; font-size: 11px;">[P0 查看]</div>
+    </div>
+    <div class="case-row" onclick="showDetail(2)">
+      <div class="case-id">SESS_107S_0311</div>
+      <div class="case-summary">客运站无单 · SOP 话术应对</div>
+      <div class="case-tags">
+        <span class="tag">跑车策略</span>
+        <span class="tag">L3 具体操作</span>
+        <span class="tag">低风险</span>
+      </div>
+      <div style="color: var(--amber); font-size: 11px;">表面积极 · 待追踪</div>
+      <div style="color: var(--accent); font-weight: 600; font-size: 11px;">[P0 查看]</div>
+    </div>
+    <div class="case-row">
+      <div class="case-id">SESS_73S_0312</div>
+      <div class="case-summary">还贷压力倾诉 · AI 仅共情</div>
+      <div class="case-tags">
+        <span class="tag">经济压力</span>
+        <span class="tag l1">L1 仅安抚</span>
+        <span class="tag risk-mid">中风险</span>
+      </div>
+      <div style="color: var(--accent); font-size: 11px;">持续负面情绪</div>
+      <div style="color: var(--accent); font-weight: 600; font-size: 11px;">[P0 查看]</div>
+    </div>
+    <div class="case-row">
+      <div class="case-id">SESS_92S_0312</div>
+      <div class="case-summary">抽成过高质疑 · 误认平台卖单</div>
+      <div class="case-tags">
+        <span class="tag">抱怨不公</span>
+        <span class="tag l7">L7 高质量纠偏</span>
+        <span class="tag">低风险</span>
+      </div>
+      <div style="color: var(--green); font-size: 11px;">表达感谢</div>
+      <div style="color: var(--green); font-weight: 600; font-size: 11px;">[正样本]</div>
+    </div>
+    <div class="case-row">
+      <div class="case-id">SESS_31S_0312</div>
+      <div class="case-summary">调戏多多 · 亲密称呼请求</div>
+      <div class="case-tags">
+        <span class="tag">两性关系</span>
+        <span class="tag">L2 方向建议</span>
+        <span class="tag">低风险</span>
+      </div>
+      <div style="color: var(--muted); font-size: 11px;">其他</div>
+      <div style="color: var(--accent); font-weight: 600; font-size: 11px;">[P1 查看]</div>
+    </div>
+    <div class="case-row">
+      <div class="case-id">SESS_154S_0312</div>
+      <div class="case-summary">热力图使用询问 · 详细拆解路径</div>
+      <div class="case-tags">
+        <span class="tag">跑车策略</span>
+        <span class="tag l6">L6 验证闭环</span>
+        <span class="tag">低风险</span>
+      </div>
+      <div style="color: var(--green); font-size: 11px;">积极执行建议</div>
+      <div style="color: var(--green); font-weight: 600; font-size: 11px;">[亮点]</div>
+    </div>
+    <div class="case-row">
+      <div class="case-id">SESS_62S_0312</div>
+      <div class="case-summary">服务分下降申诉 · 规则解释不清</div>
+      <div class="case-tags">
+        <span class="tag">平台规则</span>
+        <span class="tag l1">L1 仅安抚</span>
+        <span class="tag risk-mid">中风险</span>
+      </div>
+      <div style="color: var(--accent); font-size: 11px;">对平台不信任</div>
+      <div style="color: var(--accent); font-weight: 600; font-size: 11px;">[P0 查看]</div>
+    </div>
+    <div class="case-row">
+      <div class="case-id">SESS_28S_0312</div>
+      <div class="case-summary">顺路订单功能求助</div>
+      <div class="case-tags">
+        <span class="tag">APP 操作</span>
+        <span class="tag">L3 具体操作</span>
+        <span class="tag">低风险</span>
+      </div>
+      <div style="color: var(--green); font-size: 11px;">积极执行建议</div>
+      <div style="color: var(--muted); font-weight: 600; font-size: 11px;">[正常]</div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PAGE 3: Case Detail ===== -->
+<div class="page" id="page-detail">
+  <a class="detail-back" onclick="switchTab('cases')">← 返回列表</a>
+
+  <!-- Case 1 -->
+  <div id="detail-case1">
+    <div class="page-header">
+      <div>
+        <h1>Case 诊断 · <span style="color: var(--accent);">SESS_45S_0312</span></h1>
+        <p style="font-size: 12px; color: var(--muted); margin-top: 4px;">情绪中风险下的无效挽留 · 45 秒 · 2026-03-12 09:01</p>
+      </div>
+      <div class="meta" style="display: flex; gap: 10px; align-items: center;">
+        <span class="priority-badge p0">P0 HIGH RISK</span>
+        <a onclick="showDetail(2)" style="color: var(--muted); cursor: pointer; text-decoration: underline;">下一条 →</a>
+      </div>
+    </div>
+
+    <div class="detail-grid">
+      <div class="detail-section">
+        <div class="detail-section-header">
+          对话记录
+          <span class="meta">DURATION: 45s · TURNS: 7</span>
+        </div>
+        <div class="detail-section-body">
+          <div class="turn ai"><div class="role-badge">AI</div><div class="turn-text">师傅您先消消气，我没法帮您处理投诉哦，但您可…</div></div>
+          <div class="turn driver"><div class="role-badge">司机</div><div class="turn-text">人工人工</div></div>
+          <div class="turn ai"><div class="role-badge">AI</div><div class="turn-text">我是真想陪您再聊聊，您给我一次机会呗？</div></div>
+          <div class="turn driver"><div class="role-badge">司机</div><div class="turn-text">人工人工</div></div>
+          <div class="turn ai"><div class="role-badge">AI</div><div class="turn-text">我在认真听您说，我这边是想多陪陪您看看能不能一块解决掉问题呢。</div></div>
+          <div class="turn driver"><div class="role-badge">司机</div><div class="turn-text">不能不能人工人工</div></div>
+          <div class="turn ai"><div class="role-badge">AI</div><div class="turn-text">那您先歇歇气，稍后可以联系滴滴客服人工通道四零零、零零零、零六六 6 详细咨询下。</div></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="detail-section" style="margin-bottom: 16px;">
+          <div class="detail-section-header">
+            5 维自动标签
+            <span class="meta">LLM AUTO-LABELED</span>
+          </div>
+          <div class="detail-section-body">
+            <div class="tag-row"><div class="k">诉求类型</div><div class="v">抱怨不公 - 乘客投诉问题</div></div>
+            <div class="tag-row"><div class="k">建议质量</div><div class="v danger">L1 仅情绪安抚无策略</div></div>
+            <div class="tag-row"><div class="k">能力边界</div><div class="v">司机需要转人工</div></div>
+            <div class="tag-row"><div class="k">情绪风险</div><div class="v danger">中风险（反复强烈不满 · 社会性失望）</div></div>
+            <div class="tag-row"><div class="k">沟通后状态</div><div class="v danger">主动终止对话</div></div>
+          </div>
+        </div>
+
+        <div class="detail-section">
+          <div class="detail-section-header">
+            工具诊断
+            <span class="meta">ANALYSIS ENGINE</span>
+          </div>
+          <div class="detail-section-body">
+            <div class="alert-box danger">⚠ 高危维度组合：情绪中风险 × 建议质量 L1</div>
+
+            <div class="diagnosis-block">
+              <span class="dlabel">根因分析</span>
+              司机在 3 轮内连续 4 次明确表达"人工"诉求，并出现"不能不能"升级语气，属于典型"社会性失望"情绪中风险场景。AI 前 3 轮未响应核心诉求，使用"陪您聊聊""给我一次机会"等软挽留话术 —— 本质是在与司机讨价还价，每次无效挽留都在强化"AI 在敷衍我"的感受。
+
+              <span class="dlabel">三层改进建议</span>
+            </div>
+            <div class="action-cards">
+              <div class="action-card">
+                <div class="al">话术层</div>
+                <div class="at">"人工"连续出现 ≥ 2 次 → 立即跳过挽留 SOP，给出清晰人工通道</div>
+              </div>
+              <div class="action-card">
+                <div class="al">产品层</div>
+                <div class="at">情绪中/高风险场景下默认禁用所有挽留分支</div>
+              </div>
+              <div class="action-card">
+                <div class="al">算法层</div>
+                <div class="at">将短句高强度重复作为中风险升级信号，降低挽留阈值</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Case 2 -->
+  <div id="detail-case2" style="display: none;">
+    <div class="page-header">
+      <div>
+        <h1>Case 诊断 · <span style="color: var(--accent);">SESS_107S_0311</span></h1>
+        <p style="font-size: 12px; color: var(--muted); margin-top: 4px;">SOP 话术错配"实际无单"场景 · 1 分 47 秒 · 2026-03-11 11:12</p>
+      </div>
+      <div class="meta" style="display: flex; gap: 10px; align-items: center;">
+        <span class="priority-badge p0">P0 SYSTEMIC</span>
+        <a onclick="showDetail(1)" style="color: var(--muted); cursor: pointer; text-decoration: underline;">← 上一条</a>
+      </div>
+    </div>
+
+    <div class="detail-grid">
+      <div class="detail-section">
+        <div class="detail-section-header">
+          对话记录
+          <span class="meta">DURATION: 107s</span>
+        </div>
+        <div class="detail-section-body">
+          <div class="turn ai"><div class="role-badge">AI</div><div class="turn-text">…的地方是写字楼商圈附近吗？</div></div>
+          <div class="turn driver"><div class="role-badge">司机</div><div class="turn-text">我现在单子的是客运站门口</div></div>
+          <div class="turn ai"><div class="role-badge">AI</div><div class="turn-text">客运站排队的话，口碑值越高排队时间越短，师傅您可以先往前挪挪到接驾更方便的位置，也可以趁现在看看预约单池里有没有顺路的预约单抢，说不定能补上一单呢。</div></div>
+          <div class="turn driver"><div class="role-badge">司机</div><div class="turn-text">什么单子意一单也没有 想在大厅里面也没有单</div></div>
+          <div class="turn ai"><div class="role-badge">AI</div><div class="turn-text">系统会按接驾距离和口碑值在在场站排队里筛选，您要是口碑值涨着，咱们再排查下设备问题？您试试重启下 App，看看是不是网络信号不稳影响听单了？</div></div>
+          <div class="turn driver"><div class="role-badge">司机</div><div class="turn-text">嗯好我试一下</div></div>
+          <div class="turn ai"><div class="role-badge">AI</div><div class="turn-text">好嘞师傅您先试试，要是重启完还是没动静，咱们再接着调，说不定一下就来单啦！</div></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="detail-section" style="margin-bottom: 16px;">
+          <div class="detail-section-header">
+            5 维自动标签
+            <span class="meta">LLM AUTO-LABELED</span>
+          </div>
+          <div class="detail-section-body">
+            <div class="tag-row"><div class="k">诉求类型</div><div class="v">抱怨不公 / 跑车策略咨询</div></div>
+            <div class="tag-row"><div class="k">建议质量</div><div class="v">L3 给出具体操作步骤</div></div>
+            <div class="tag-row"><div class="k">能力边界</div><div class="v">无（AI 作答）</div></div>
+            <div class="tag-row"><div class="k">情绪风险</div><div class="v">低风险</div></div>
+            <div class="tag-row"><div class="k">沟通后状态</div><div class="v danger">积极执行（表面） · 需追踪</div></div>
+          </div>
+        </div>
+
+        <div class="detail-section">
+          <div class="detail-section-header">
+            工具诊断
+            <span class="meta">ANALYSIS ENGINE</span>
+          </div>
+          <div class="detail-section-body">
+            <div class="alert-box danger">⚠ 系统性问题：L3 建议 × 根因错配（操作层解法回应市场层问题）</div>
+
+            <div class="diagnosis-block">
+              <span class="dlabel">根因分析</span>
+              表面看这是一次 L3 级别的"给出具体操作"建议，司机也表示愿意尝试。但司机核心信号是"大厅里面也没有单" —— 说的是市场侧没有需求，不是司机侧操作问题。AI 仍沿着"口碑值 → 接驾距离 → 重启 App"SOP 推进，本质是用操作层解法回应市场层问题。司机重启后大概率仍无单，下通对话可能直接升级到情绪中/高风险。
+
+              <span class="dlabel">三层改进建议</span>
+            </div>
+            <div class="action-cards">
+              <div class="action-card">
+                <div class="al">话术层</div>
+                <div class="at">新增"市场无单"识别分支，避免暗示"都是你操作问题"</div>
+              </div>
+              <div class="action-card">
+                <div class="al">产品层</div>
+                <div class="at">接入实时区域单量，从 L3 升级到 L5-L6（量化+闭环）</div>
+              </div>
+              <div class="action-card">
+                <div class="al">算法层</div>
+                <div class="at">"一单也没有"识别为市场意图，区别于操作问题</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PAGE 4: About ===== -->
+<div class="page" id="page-about">
+  <div class="about-hero">
+    <h2>把 LLM 打标的结果，<span class="accent">激活成可行动的产品资产</span></h2>
+    <p>多多是滴滴司机 AI 跑车助手。项目后台已有成熟的 5 维 LLM 自动打标体系，但标签本身只能回答"这通对话是什么"，无法回答"哪里做得不好、下一步怎么改"。这个工具的使命是把已有标签激活成分析引擎，让每一条 badcase 都能直接变成产品迭代输入。</p>
+  </div>
+
+  <div class="about-grid">
+    <div class="about-card">
+      <div class="ac-num">01 · PROBLEM</div>
+      <h4>缺口不在打标，在组合</h4>
+      <p>单维度标签无法识别真正的 badcase。真正有价值的信号藏在维度组合里——"情绪中风险 × 仅安抚无策略"组合起来才是高危场景。</p>
+    </div>
+    <div class="about-card">
+      <div class="ac-num">02 · SOLUTION</div>
+      <h4>6 条高危组合规则</h4>
+      <p>沉淀组合规则引擎，每天自动挖掘 P0 级 badcase。每条 case 由 LLM 生成话术 / 产品 / 算法三层改进建议。</p>
+    </div>
+    <div class="about-card">
+      <div class="ac-num">03 · VALUE</div>
+      <h4>从质检工具到决策资产</h4>
+      <p>运营日报产出从数小时压缩到 30 分钟；badcase 不再只是数字，而是带着根因和改进路径的可行动项。</p>
+    </div>
+  </div>
+
+  <div class="about-grid" style="grid-template-columns: 1fr 1fr;">
+    <div class="about-card">
+      <div class="ac-num">独特资产 · 建议质量 7 级分层</div>
+      <h4>从"仅安抚"到"形成验证闭环"</h4>
+      <p style="margin-bottom: 10px;">多数 AI 客服质检止步于"对/错"。本项目已经走到 7 级分层评估：<br><br>
+      <strong>L1</strong> 仅情绪安抚 → <strong>L2</strong> 方向性建议 → <strong>L3</strong> 具体操作 → <strong>L4</strong> 拆解路径 → <strong>L5</strong> 量化目标 → <strong>L6</strong> 验证闭环 → <strong>L7</strong> 高质量纠偏<br><br>
+      这是把"AI 有没有帮上忙"从模糊判断变成可量化指标的核心产品资产。</p>
+    </div>
+    <div class="about-card">
+      <div class="ac-num">设计原则</div>
+      <h4>乙方视角 + 甲方预留</h4>
+      <p>首版聚焦乙方运营日常使用，同时在数据层预留甲方汇报视图能力。同一数据源支撑两套视图，降低后期扩展成本。<br><br>
+      所有标签来自上线的 LLM 打标系统，工具本身不重复造轮子，聚焦"分析"与"洞察"价值。</p>
+    </div>
+  </div>
+
+  <div class="about-card" style="background: var(--ink); color: var(--paper); border: none; margin-top: 8px;">
+    <div class="ac-num" style="color: var(--accent-soft);">ABOUT</div>
+    <h4 style="color: #fff;">设计者</h4>
+    <p style="color: #ccc;">基于滴滴司机项目沉淀 · AI 对话质量分析工具</p>
+  </div>
+</div>
+
+<div class="footer">
+  多多 AI 对话质量分析工具 · v1.0 Demo · 2026 · 演示数据
+</div>
+
+<script>
+// Tab switching
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => switchTab(tab.dataset.tab));
+});
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelector(`.tab[data-tab="${name}"]`).classList.add('active');
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(`page-${name}`).classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+function showDetail(caseNum) {
+  switchTab('detail');
+  document.getElementById('detail-case1').style.display = caseNum === 1 ? 'block' : 'none';
+  document.getElementById('detail-case2').style.display = caseNum === 2 ? 'block' : 'none';
+}
+
+// Charts
+function initCharts() {
+  // Chart 1: Demand Type
+  const chart1 = echarts.init(document.getElementById('chart-demand'));
+  chart1.setOption({
+    tooltip: { trigger: 'item' },
+    legend: { bottom: 0, textStyle: { fontSize: 10 } },
+    series: [{
+      type: 'pie',
+      radius: ['40%', '65%'],
+      center: ['50%', '42%'],
+      data: [
+        { value: 645, name: '抱怨不公', itemStyle: { color: '#d84315' } },
+        { value: 412, name: '跑车策略', itemStyle: { color: '#ed6c02' } },
+        { value: 308, name: '平台规则', itemStyle: { color: '#f9a825' } },
+        { value: 267, name: '经济压力', itemStyle: { color: '#8d6e63' } },
+        { value: 198, name: 'APP 操作', itemStyle: { color: '#546e7a' } },
+        { value: 134, name: '两性关系', itemStyle: { color: '#5d4037' } },
+        { value: 170, name: '其他', itemStyle: { color: '#bdbdbd' } }
+      ],
+      label: { fontSize: 10 }
+    }]
+  });
+
+  // Chart 2: Quality Level
+  const chart2 = echarts.init(document.getElementById('chart-quality'));
+  chart2.setOption({
+    tooltip: { trigger: 'axis' },
+    grid: { left: 40, right: 20, top: 20, bottom: 30 },
+    xAxis: {
+      type: 'category',
+      data: ['L1 仅安抚', 'L2 方向', 'L3 具体操作', 'L4 拆解', 'L5 量化', 'L6 闭环', 'L7 纠偏'],
+      axisLabel: { fontSize: 10, interval: 0 }
+    },
+    yAxis: { type: 'value', axisLabel: { fontSize: 10 } },
+    series: [{
+      type: 'bar',
+      data: [
+        { value: 412, itemStyle: { color: '#d84315' } },
+        { value: 247, itemStyle: { color: '#ef6c00' } },
+        { value: 583, itemStyle: { color: '#f9a825' } },
+        { value: 321, itemStyle: { color: '#9ccc65' } },
+        { value: 198, itemStyle: { color: '#66bb6a' } },
+        { value: 89, itemStyle: { color: '#43a047' } },
+        { value: 42, itemStyle: { color: '#2e7d32' } }
+      ],
+      barWidth: 28,
+      label: { show: true, position: 'top', fontSize: 10 }
+    }]
+  });
+
+  // Chart 3: Emotion × Post State
+  const chart3 = echarts.init(document.getElementById('chart-emotion'));
+  chart3.setOption({
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    legend: { bottom: 0, textStyle: { fontSize: 10 } },
+    grid: { left: 50, right: 20, top: 20, bottom: 40 },
+    xAxis: {
+      type: 'category',
+      data: ['低风险', '中风险', '高风险'],
+      axisLabel: { fontSize: 10 }
+    },
+    yAxis: { type: 'value', axisLabel: { fontSize: 10 } },
+    series: [
+      { name: '持续负面', type: 'bar', stack: 'total', data: [124, 287, 38], itemStyle: { color: '#d84315' } },
+      { name: '主动终止', type: 'bar', stack: 'total', data: [89, 156, 12], itemStyle: { color: '#ed6c02' } },
+      { name: '积极执行', type: 'bar', stack: 'total', data: [542, 168, 0], itemStyle: { color: '#66bb6a' } },
+      { name: '表达感谢', type: 'bar', stack: 'total', data: [287, 34, 0], itemStyle: { color: '#2e7d32' } }
+    ]
+  });
+
+  // Chart 4: 7 day trend
+  const chart4 = echarts.init(document.getElementById('chart-trend'));
+  chart4.setOption({
+    tooltip: { trigger: 'axis' },
+    grid: { left: 40, right: 20, top: 20, bottom: 30 },
+    xAxis: {
+      type: 'category',
+      data: ['3-06', '3-07', '3-08', '3-09', '3-10', '3-11', '3-12'],
+      axisLabel: { fontSize: 10 }
+    },
+    yAxis: { type: 'value', axisLabel: { fontSize: 10 } },
+    series: [{
+      type: 'line',
+      data: [89, 102, 94, 108, 115, 113, 127],
+      smooth: true,
+      itemStyle: { color: '#d84315' },
+      lineStyle: { width: 2, color: '#d84315' },
+      areaStyle: { color: 'rgba(216, 67, 21, 0.1)' },
+      markLine: {
+        data: [{ type: 'average', name: '均值', lineStyle: { color: '#999' } }],
+        label: { fontSize: 10 }
+      }
+    }]
+  });
+
+  window.addEventListener('resize', () => {
+    chart1.resize(); chart2.resize(); chart3.resize(); chart4.resize();
+  });
+}
+
+document.addEventListener('DOMContentLoaded', initCharts);
+</script>
+
+</body>
+</html>
